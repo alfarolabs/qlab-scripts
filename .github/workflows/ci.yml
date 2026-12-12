@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: [self-hosted, alfarolabs-ci]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check documented QLab 5 sources (no macOS execution)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          documented = set(re.findall(r'`([^`\s]+\.applescript)`', Path('README.md').read_text(encoding='utf-8')))
+          scripts = set(Path('.').glob('*.applescript'))
+          if not scripts or documented != {p.name for p in scripts}:
+              raise SystemExit('README script list must match the AppleScript files')
+          for script in scripts:
+              source = script.read_text(encoding='utf-8')
+              if 'tell application id "com.figure53.QLab.5"' not in source:
+                  raise SystemExit(f'{script}: expected QLab 5 application ID')
+          PY
